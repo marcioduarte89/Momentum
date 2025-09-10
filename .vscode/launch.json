@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug momentum",
+      "type": "python",
+      "request": "launch",
+      "module": "momentum.main",
+      "justMyCode": true,
+      "console": "integratedTerminal"
+    }
+  ]
+}
