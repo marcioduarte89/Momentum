@@ -171,7 +171,7 @@ def parse_row_to_dict(row: Dict[str, Any]) -> Dict[str, Any]:
             unit = m.group(3)
             dist_val = val if unit == "km" else val * 1.609344
 
-    if out["activity_type"] is "Pool Swim" or "Open Water Swimming":
+    if out["activity_type"] == "Pool Swim" or "Open Water Swimming":
         dist_val = dist_val / 1000
 
     out["distance_km"] = dist_val
