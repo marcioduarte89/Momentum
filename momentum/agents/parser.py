@@ -1,78 +1,42 @@
 from pathlib import Path
+from typing import Type
 from momentum.models.activity import Activity
+from momentum.models.split import Split
 from momentum.infrastructure.db import init_db, SessionLocal
 from momentum.services.activity_parser import read_csv_and_parse
+from momentum.services.split_parser import read_csv_and_parse as split_reac_csv_and_parse
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy import select
+from momentum.models.activity import Base  # your declarative_base()
 
 ROOT_DIR = Path(__file__).resolve().parents[1]  # SimpleAgent/
 _activities_file_path = ROOT_DIR / "data" / "Activities.csv"
 _splits_file_path = ROOT_DIR / "data" / "splits.csv"
 
-def persist_activity_row(session : Session, rowdict):
+def persist_row(session: Session,  model_cls: Type[Base], rowdict, unique_filter=None) -> None:
     """
-    Persist a parsed row into DB.
-    For PoC we simply insert. For production you might deduplicate by unique constraint
-    (e.g., activity_type + date + distance) or add a UUID from your source.
+    Generic persistence function for any ORM model.
+
+    Args:
+        session (Session): SQLAlchemy session.
+        model_cls (Base): ORM model class (e.g., Activity, Split).
+        rowdict (dict): Parsed CSV row.
+        unique_filter (callable, optional): 
+            A function that accepts (model_cls, rowdict) and returns a SQLAlchemy filter
+            to enforce idempotency. If None, row is always inserted.
     """
-    query_statement = select(Activity).where(Activity.activity_type == rowdict["activity_type"],
-                           Activity.date == rowdict["date"],
-                           Activity.distance_km == rowdict["distance_km"])
+    stmt = None
+    if unique_filter:
+        stmt = select(model_cls).where(*unique_filter(model_cls, rowdict))
+        existing = session.execute(stmt).scalar_one_or_none()
 
-    exiting = session.execute(query_statement).scalar_one_or_none()
-
-    if exiting is None:
-        a = Activity(
-            activity_type = rowdict.get("activity_type"),
-            date = rowdict.get("date"),
-            title = rowdict.get("title"),
-            distance_km = rowdict.get("distance_km"),
-            calories = rowdict.get("calories"),
-            time_duration = rowdict.get("time_duration"),
-            avg_hr = rowdict.get("avg_hr"),
-            max_hr = rowdict.get("max_hr"),
-            avg_pace_sec_per_km = rowdict.get("avg_pace_sec_per_km"),
-            best_pace_sec_per_km = rowdict.get("best_pace_sec_per_km"),
-            total_ascent_m = rowdict.get("total_ascent_m"),
-            total_descent_m = rowdict.get("total_descent_m"),
-            moving_time = rowdict.get("moving_time"),
-            elapsed_time = rowdict.get("elapsed_time"),
-            raw_data = rowdict.get("raw_data"),
-        )
-        session.add(a)
+    if existing is None:
+        obj = model_cls.from_rowdict(rowdict)  # each model implements this
+        session.add(obj)
+        session.commit()
     else:
-        print(f"Duplicate found for {rowdict['activity_type']} and {rowdict['date']} - skipping insert.")
-
-def persist_split_row(session : Session, rowdict):
-
-    query_statement = select(Activity).where(Activity.activity_type == rowdict["activity_type"],
-                           Activity.date == rowdict["date"],
-                           Activity.distance_km == rowdict["distance_km"])
-
-    exiting = session.execute(query_statement).scalar_one_or_none()
-
-    if exiting is None:
-        a = Activity(
-            activity_type = rowdict.get("activity_type"),
-            date = rowdict.get("date"),
-            title = rowdict.get("title"),
-            distance_km = rowdict.get("distance_km"),
-            calories = rowdict.get("calories"),
-            time_duration = rowdict.get("time_duration"),
-            avg_hr = rowdict.get("avg_hr"),
-            max_hr = rowdict.get("max_hr"),
-            avg_pace_sec_per_km = rowdict.get("avg_pace_sec_per_km"),
-            best_pace_sec_per_km = rowdict.get("best_pace_sec_per_km"),
-            total_ascent_m = rowdict.get("total_ascent_m"),
-            total_descent_m = rowdict.get("total_descent_m"),
-            moving_time = rowdict.get("moving_time"),
-            elapsed_time = rowdict.get("elapsed_time"),
-            raw_data = rowdict.get("raw_data"),
-        )
-        session.add(a)
-    else:
-        print(f"Duplicate found for {rowdict['activity_type']} and {rowdict['date']} - skipping insert.")
+        print(f"Duplicate found for {model_cls.__tablename__} - skipping insert.")
 
 def parser(input):
 
@@ -82,11 +46,18 @@ def parser(input):
         try:
             if _activities_file_path is not None:
                 for parsed in read_csv_and_parse(_activities_file_path):
-                    persist_activity_row(session, parsed)
+
+                    filter = [
+                        Activity.activity_type == parsed["Activity Type"],
+                        Activity.date == parsed["Date"],
+                        Activity.distance == parsed["Distance"],
+                    ]
+
+                    persist_row(session, Activity, parsed, filter)
                     session.commit()
             if _splits_file_path is not None:
-                for parsed in read_csv_and_parse(_activities_file_path):
-                    persist_activity_row(session, parsed)
+                for parsed in split_reac_csv_and_parse(_activities_file_path):
+                    persist_row(session, Split, parsed)
                     session.commit()
         except SQLAlchemyError as e:
             session.rollback()

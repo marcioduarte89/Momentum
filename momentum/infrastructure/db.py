@@ -14,5 +14,5 @@ def init_db():
     Create DB tables defined in models.py.
     Call this once at startup (or on each run for a PoC).
     """
-    from momentum.models.activity import Base
+    from momentum.models import Base
     Base.metadata.create_all(bind=engine)

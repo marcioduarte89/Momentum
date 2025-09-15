@@ -1,8 +1,8 @@
-from sqlalchemy.orm import declarative_base
-from sqlalchemy import Integer, String, Float, DateTime, Column, Interval, Text, UniqueConstraint
+from sqlalchemy import Integer, String, Float, Column, Interval, Text
+from momentum.models.parsable import ParsableBase
+from .base import Base
 
-Base = declarative_base()
-class Split(Base):
+class Split(Base, ParsableBase):
     """
     ORM model for an split row.
     Column names chosen to be generic and typed.
@@ -22,5 +22,22 @@ class Split(Base):
     total_descent_m = Column(Float, nullable=True)
     calories = Column(Float, nullable=True)
     raw_data = Column(Text, nullable=True)  # optional: store raw JSON or CSV row for traceability
+
+    @classmethod
+    def from_row_dict(cls, rowdict: dict):
+        return cls(
+            interval=int(rowdict["interval"]),
+            step_type=rowdict["step_type"],
+            time_duration=cls._safe(rowdict.get("time_duration")),
+            distance_km=float(rowdict["distance"]),
+            avg_pace_sec_per_km=int(rowdict["avg_pace"]),
+            avg_hr=float(rowdict["avg_hr"]),
+            max_hr=float(rowdict["max_hr"]),
+            best_pace_sec_per_km=cls._safe(rowdict.get("best_pace")),
+            total_ascent_m=cls._safe(rowdict.get("total_ascent_m")),
+            total_descent_m=cls._safe(rowdict.get("total_descent_m")),
+            calories=cls._safe(rowdict.get("calories")),
+            raw_data=cls._to_json(rowdict))
+
 
     
