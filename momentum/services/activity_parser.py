@@ -9,7 +9,8 @@ Key points & non-trivial parts are documented inline:
 - distance normalization (assumes the CSV distance is in KM; if in miles detect by heuristics)
 """
 
-from typing import Dict, Any, Optional
+from typing import Dict, Any
+from pathlib import Path
 import pandas as pd
 from dateutil import parser as dt_parser
 import re
@@ -121,13 +122,13 @@ def parse_row_to_dict(row: Dict[str, Any]) -> Dict[str, Any]:
     out["raw_data"] = json.dumps({k: (None if pd.isna(v) else v) for k, v in row.items()}, default=str)
     return out
 
-def read_csv_and_parse(path: str):
+def read_csv_and_parse(path: Path):
     """
     Read CSV using pandas (robust) and yield parsed dicts.
     - This function normalizes header names and loops rows.
     """
     # Let pandas try to infer separator; many CSVs from exporters are comma or tab.
     # If the file is a .tsv, pandas will still read it if sep=None and engine='python'.
-    df = pd.read_csv(path, sep=None, engine="python", encoding="utf-8") 
+    df = pd.read_csv(path, sep=None, engine="python", encoding="utf-8", ) 
     for _, row in df.iterrows():
         yield parse_row_to_dict(row.to_dict())

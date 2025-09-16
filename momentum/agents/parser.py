@@ -11,8 +11,8 @@ from sqlalchemy import select
 from momentum.models.activity import Base  # your declarative_base()
 
 ROOT_DIR = Path(__file__).resolve().parents[1]  # SimpleAgent/
-_activities_file_path = ROOT_DIR / "data" / "Activities.csv"
-_splits_file_path = ROOT_DIR / "data" / "splits.csv"
+_activities_file_path = Path(ROOT_DIR / "data" / "Activities.csv")
+_splits_file_path = Path(ROOT_DIR / "data" / "Splits.csv")
 
 def persist_row(session: Session,  model_cls: Type[Base], rowdict, unique_filter=None) -> None:
     """
@@ -28,11 +28,13 @@ def persist_row(session: Session,  model_cls: Type[Base], rowdict, unique_filter
     """
     stmt = None
     if unique_filter:
-        stmt = select(model_cls).where(*unique_filter(model_cls, rowdict))
+        stmt = select(model_cls).where(*unique_filter(rowdict))
         existing = session.execute(stmt).scalar_one_or_none()
+    else:
+        existing = None
 
     if existing is None:
-        obj = model_cls.from_rowdict(rowdict)  # each model implements this
+        obj = model_cls.from_row_dict(rowdict)  # each model implements this
         session.add(obj)
         session.commit()
     else:
@@ -44,19 +46,15 @@ def parser(input):
 
     with SessionLocal() as session:
         try:
-            if _activities_file_path is not None:
+            if _activities_file_path.exists():
+                pass
+
+            if _activities_file_path is not None and _activities_file_path.exists():
                 for parsed in read_csv_and_parse(_activities_file_path):
-
-                    filter = [
-                        Activity.activity_type == parsed["Activity Type"],
-                        Activity.date == parsed["Date"],
-                        Activity.distance == parsed["Distance"],
-                    ]
-
-                    persist_row(session, Activity, parsed, filter)
+                    persist_row(session, Activity, parsed, activity_unique_filter)
                     session.commit()
-            if _splits_file_path is not None:
-                for parsed in split_reac_csv_and_parse(_activities_file_path):
+            if _splits_file_path is not None and _splits_file_path.exists():
+                for parsed in split_reac_csv_and_parse(_splits_file_path):
                     persist_row(session, Split, parsed)
                     session.commit()
         except SQLAlchemyError as e:
@@ -65,3 +63,10 @@ def parser(input):
         except Exception as e:
             session.rollback()
             print("Error:", e)
+
+def activity_unique_filter(parsed: dict):
+    return [
+        Activity.activity_type == parsed["activity_type"],
+        Activity.date == parsed["date"],
+        Activity.distance_km == parsed["distance_km"],
+    ]

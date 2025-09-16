@@ -55,7 +55,8 @@ def parse_row_to_dict(row: Dict[str, Any]) -> Dict[str, Any]:
         normalized[canonical] = v
 
     out = {}
-    out["interval"] = normalized.get("interval")
+    interval = normalized.get("interval")
+    out["interval"] = interval if not pd.isna(interval) else 0
     # distance: we attempt to parse. If there is an obvious miles marker, convert to km.
     dist_raw = normalized.get("distance")
     dist_val = parse_numeric(dist_raw)
@@ -67,12 +68,14 @@ def parse_row_to_dict(row: Dict[str, Any]) -> Dict[str, Any]:
             unit = m.group(3)
             dist_val = val if unit == "km" else val * 1.609344
 
+    out["step_type"] = normalized.get("step_type")
+
     out["distance_km"] = dist_val
 
     out["calories"] = parse_numeric(normalized.get("calories"))
 
     # time duration
-    out["time_duration"] = parse_duration_to_timedelta(normalized.get("time"))
+    out["time_duration"] = parse_duration_to_timedelta(normalized.get("time_duration"))
 
     out["avg_hr"] = parse_numeric(normalized.get("avg_hr"))
     out["max_hr"] = parse_numeric(normalized.get("max_hr"))
