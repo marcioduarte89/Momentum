@@ -10,6 +10,7 @@ Key points & non-trivial parts are documented inline:
 """
 
 from typing import Dict, Any, Optional
+from uuid import uuid4
 import pandas as pd
 from dateutil import parser as dt_parser
 import re
@@ -55,6 +56,7 @@ def parse_row_to_dict(row: Dict[str, Any]) -> Dict[str, Any]:
         normalized[canonical] = v
 
     out = {}
+    out['session_id'] = row["SessionId"]
     interval = normalized.get("interval")
     out["interval"] = interval if not pd.isna(interval) else 0
     # distance: we attempt to parse. If there is an obvious miles marker, convert to km.
@@ -112,5 +114,12 @@ def read_csv_and_parse(path: str):
     # Let pandas try to infer separator; many CSVs from exporters are comma or tab.
     # If the file is a .tsv, pandas will still read it if sep=None and engine='python'.
     df = pd.read_csv(path, sep=None, engine="python", encoding="utf-8") 
+    session_id = uuid4()
+    if 'SessionId' not in df.columns:
+        df['SessionId'] = session_id
+        df.to_csv(path,index=False)
+    else:
+        session_id = df['SessionId'][0]
+        
     for _, row in df.iterrows():
         yield parse_row_to_dict(row.to_dict())

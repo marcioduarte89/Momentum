@@ -47,6 +47,9 @@ def pace_to_seconds_per_km(s: Optional[str], distance_km: Optional[float] = None
     Pace may be like '4:30' = 4min 30sec / km, or '7:15 /km' etc.
     If pace is instead speed (km/h) this function does not detect that.
     """
+    if s == '0':
+        return 0
+
     if s is None or (isinstance(s, float) and pd.isna(s)):
         return None
     s = str(s).lower().strip()

@@ -10,6 +10,7 @@ class Split(Base, ParsableBase):
     __tablename__ = "splits"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
+    session_id = Column(String(255), nullable=False)
     interval = Column(Integer, nullable=False)
     step_type = Column(String(255), nullable=False)  
     time_duration = Column(Interval, nullable=True)
@@ -27,6 +28,7 @@ class Split(Base, ParsableBase):
     def from_row_dict(cls, rowdict: dict):
         return cls(
             interval=int(rowdict["interval"]),
+            session_id = rowdict["session_id"],
             step_type=rowdict["step_type"],
             time_duration=cls._safe(rowdict.get("time_duration")),
             distance_km=float(rowdict["distance_km"]),
